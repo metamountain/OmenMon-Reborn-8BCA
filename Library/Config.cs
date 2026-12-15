@@ -310,9 +310,6 @@ namespace OmenMon.Library {
                     if(GetBool(xml, XmlPrefix + "GuiCloseWindowExit", out flag))
                         GuiCloseWindowExit = flag;
 
-                    if(GetBool(xml, XmlPrefix + "GuiDpiChangeResize", out flag))
-                        GuiDpiChangeResize = flag;
-
                     if(GetBool(xml, XmlPrefix + "GuiDynamicIcon", out flag))
                         GuiDynamicIcon = flag;
 
@@ -762,7 +759,6 @@ namespace OmenMon.Library {
                     SetString(xml, XmlPrefix + "GpuPowerDefault", GpuPowerDefault);
                     SetUInt(xml, XmlPrefix + "GpuPowerSetInterval", (uint) GpuPowerSetInterval);
                     SetBool(xml, XmlPrefix + "GuiCloseWindowExit", GuiCloseWindowExit);
-                    SetBool(xml, XmlPrefix + "GuiDpiChangeResize", GuiDpiChangeResize);
                     SetBool(xml, XmlPrefix + "GuiDynamicIcon", GuiDynamicIcon);
                     SetBool(xml, XmlPrefix + "GuiDynamicIconHasBackground", GuiDynamicIconHasBackground);
                     SetBool(xml, XmlPrefix + "GuiStayOnTop", GuiStayOnTop);

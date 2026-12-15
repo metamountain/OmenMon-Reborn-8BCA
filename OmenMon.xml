@@ -281,7 +281,6 @@
         <GpuPowerSetInterval>200</GpuPowerSetInterval>
         <!-- Graphical User Interface -->
         <GuiCloseWindowExit>false</GuiCloseWindowExit>
-        <GuiDpiChangeResize>false</GuiDpiChangeResize>
         <GuiDynamicIcon>true</GuiDynamicIcon>
         <GuiDynamicIconHasBackground>true</GuiDynamicIconHasBackground>
         <GuiStayOnTop>true</GuiStayOnTop>

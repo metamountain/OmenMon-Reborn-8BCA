@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
+using UpdateCheck = OmenMon.Library.Update;
 using System.Threading;
 using OmenMon.External;
 using OmenMon.Hardware.Bios;
@@ -14,7 +15,6 @@ using OmenMon.Hardware.Platform;
 using OmenMon.Library;
 
 // Form inherits Control.Update(), which hides the type name
-using UpdateCheck = OmenMon.Library.Update;
 
 namespace OmenMon.AppGui {
 
@@ -38,9 +38,6 @@ namespace OmenMon.AppGui {
 
         // Stores the class managing the recolored keyboard drawing
         internal GuiKbd Kbd;
-
-        // Stores the previous DPI value, for dynamically-updated scaling
-        private int LastDpi;
 
         // Stores both parts of the system status, so that the other part
         // does not have to be regenerated every time one changes
@@ -71,9 +68,6 @@ namespace OmenMon.AppGui {
 
             // Initialize the form components
             Initialize();
-
-            // Pre-populate the last DPI setting to the value at launch
-            this.LastDpi = (int) Gui.GetDeviceContextDpi(IntPtr.Zero);
 
             // For keyboards that support backlight and color settings
             if(Context.Op.Platform.System.GetKbdBacklightSupport()
@@ -110,6 +104,9 @@ namespace OmenMon.AppGui {
             // Restyle: apply the minimal dark theme over the fully-built control tree.
             GuiTheme.Apply(this);
 
+            // Scale the design-pixel layout to the monitor the window is created on
+            GuiDpi.Fit(this);
+
         }
 
         // Handles component disposal
@@ -141,19 +138,22 @@ namespace OmenMon.AppGui {
             return base.ProcessDialogKey(keyData);
         }
 
-        // Overrides the window procedure to capture a DPI-change event
-        // Catching this via the .NET API is conditional upon a configuration setting,
-        // which would require a *.exe.config file to be present in the same location
-        // Much better to keep everything contained to a single file, so not an option
+        // Overrides the window procedure to handle a DPI change (window moved to a
+        // monitor with another scale factor, or the scale factor changed).
+        //
+        // Handled here and NOT passed on: the base handler resizes the window to the
+        // rectangle Windows suggests while leaving the fixed-pixel controls as they
+        // are, which is what cut off the right and bottom of the window after a move
+        // from 125 % to 100 %. GuiDpi.Fit scales the controls, their fonts and the
+        // window by one ratio instead, and places the window at the suggested corner.
         protected override void WndProc(ref Message m) {
 
-            // Alternatively, override DefWndProc to intercept WM_GETDPISCALEDSIZE,
-            // which gets dispatched before any DPI changes will have happened
-            if(m.Msg == User32.WM_DPICHANGED)
-
-                    // Update the form to match the new scaling
-                    // Parameter is the horizontal DPI, but vertical is always the same
-                    UpdateDpi(m.WParam.ToInt32() & 0xFFFF);
+            if(m.Msg == User32.WM_DPICHANGED) {
+                // Low word: horizontal DPI; the vertical one is always the same
+                GuiDpi.Fit(this, m.WParam.ToInt32() & 0xFFFF, GuiDpi.SuggestedTopLeft(m.LParam));
+                m.Result = IntPtr.Zero;
+                return;
+            }
 
             // Run the base procedure
             base.WndProc(ref m);
@@ -1235,8 +1235,11 @@ namespace OmenMon.AppGui {
             if(Context.Monitor != null && Context.Monitor.Current == null)
                 Context.Monitor.SampleNow();
 
-            // Update form dimensions following a scaling change
-            UpdateDpi(this.LastDpi);
+            // Safety net for a DPI change that arrived while no message reached the
+            // window (e.g. hidden in the tray while a display was attached or its
+            // scale changed): re-fit to the monitor the window is on now. A no-op
+            // when the layout already matches.
+            GuiDpi.Fit(this);
 
             // Update the fan group monitoring section
             UpdateFan();
@@ -1281,33 +1284,6 @@ namespace OmenMon.AppGui {
             }
 
             this.Chart.Push(s.CpuTemp, s.GpuTemp, cpuR, gpuR);
-        }
-
-        // Updates the form dimensions following a scaling change
-        private void UpdateDpi(int dpi) {
-
-            // Skip if configured not to resize
-            if(Config.GuiDpiChangeResize) {
-
-                // Suspend the layout
-                this.SuspendLayout();
-                this.AutoSize = false;
-
-                // Adjust the client size to account for differences
-                // if the form gets scaled dynamically to another DPI setting
-                this.Size = new Size(
-                    (int) (1080 + ((dpi - 96) * Config.DpiSizeAdjFactorX / 100)),
-                    (int) (441 + ((dpi - 96) * Config.DpiSizeAdjFactorY / 100)));
-
-                // Resume the layout
-                this.AutoSize = true;
-                this.ResumeLayout(false);
-
-                // Update the last DPI value for the next rescaling
-                this.LastDpi = dpi;
-
-            }
-
         }
 
         // Updates the fan group monitoring section — renders the latest monitor snapshot,
@@ -1525,13 +1501,10 @@ namespace OmenMon.AppGui {
             SyncKbdRgb();
         }
 
-        // Update check. The button is the whole interface: it reports what it is doing in
-        // its own label, and a second click on a downloaded release installs it.
-        //
-        // Nothing is installed without two deliberate clicks, and what gets installed is
-        // OmenMon.exe alone - see Library/Update.cs. OmenMon.xml carries the user's fan
-        // curves and keyboard presets in the same file as the shipped defaults, so an
-        // update that replaced it would delete work with no way back.
+        // Update check against this fork's releases (see Library/Update.cs). The button is
+        // the whole interface: it reports what it is doing in its own label, and a second
+        // click on a downloaded release installs it. Only OmenMon.exe is replaced;
+        // OmenMon.xml holds the user's fan curves and keyboard presets.
         private string updateArchive;
         private bool updateBusy;
 
@@ -1556,8 +1529,7 @@ namespace OmenMon.AppGui {
             this.BtnUpdate.Enabled = false;
             this.BtnUpdate.Text = "Checking...";
 
-            // Off the UI thread: this is a network round trip, and neither the interface
-            // nor the monitor thread should be waiting behind a socket
+            // Off the UI thread: this is a network round trip
             ThreadPool.QueueUserWorkItem(delegate {
 
                 UpdateCheck.Info info = UpdateCheck.Check();
@@ -1590,30 +1562,13 @@ namespace OmenMon.AppGui {
                 return;
             }
 
-            // Upstream is ahead, but this build is a fork that upstream cannot replace.
-            // Say so plainly rather than "Up to date", which would be a lie, and leave the
-            // button inert — the whole point is that there is nothing here to click.
-            if(info.ForkBlocked) {
-                this.BtnUpdate.Text = "Upstream " + info.Tag;
-                this.Tip.SetToolTip(this.BtnUpdate,
-                    "Upstream has released " + info.Tag + ". It will NOT be installed.\n\n"
-                        + "This build is " + Application.ProductVersion + ". An upstream"
-                        + " release does not\ncontain the board-specific work it carries —"
-                        + " the die temperature\nover SMN, the NVML session rebuild, the"
-                        + " BiosLevelMirror fan mapping.\nOn this board those replace"
-                        + " sensors that were measured to be wrong,\nso installing"
-                        + " upstream over it is a thermal-safety regression, not\nsimply a"
-                        + " loss of features.\n\n"
-                        + "To take upstream's changes, merge them into the branch and"
-                        + " rebuild.");
-                return;
-            }
-
             if(!info.IsNewer) {
                 this.BtnUpdate.Text = "Up to date";
                 this.Tip.SetToolTip(this.BtnUpdate,
-                    "Version " + UpdateCheck.Current + " is current"
-                        + (info.Tag != null ? " (latest release " + info.Tag + ")." : "."));
+                    "Version " + Application.ProductVersion + " is current"
+                        + (info.Tag != null ? " (latest release " + info.Tag + ")" : "")
+                        + (info.ForeignTag ? ".\nThe newest release is not tagged for this"
+                            + " build and is not offered." : "."));
                 return;
             }
 
@@ -1629,11 +1584,7 @@ namespace OmenMon.AppGui {
                 "Downloaded " + info.Tag + ". Click to replace OmenMon.exe and restart."
                     + "\n\nYour fan curves, keyboard presets and settings are not touched -"
                     + "\nonly OmenMon.exe is replaced, and the outgoing one is kept beside"
-                    + "\nit as OmenMon.exe.prev."
-                    + "\n\nNote this is an UPSTREAM release. It will not contain the"
-                    + "\nboard-specific work in this build - the EC fan watchdog, the NVML"
-                    + "\nsession rebuild, the die temperature over SMN. Installing it"
-                    + "\ntrades those for whatever upstream has added since v1.4.12.");
+                    + "\nit as OmenMon.exe.prev.");
 
         }
 

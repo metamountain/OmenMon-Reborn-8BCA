@@ -318,25 +318,36 @@ namespace OmenMon.AppGui {
         // pixel column.
         private static int axisLeft, axisRight;
 
+        // The font size the gutters were measured with. A DPI change rescales the
+        // caption font, and gutters measured for the old size would clip the labels.
+        private static float axisFontSize;
+
         internal static int AxisLeft  { get { return axisLeft  > 0 ? axisLeft  : 30; } }
         internal static int AxisRight { get { return axisRight > 0 ? axisRight : 28; } }
 
         // Widest labels either stacked graph draws: this chart's temperature scale
         // ("100°"), and the rpm scale used by this chart's right axis and by the curve
-        // editor's left axis ("6.0k"). Measured once, on the first paint that has a
-        // Graphics to measure with.
+        // editor's left axis ("6.0k"). Measured on the first paint that has a Graphics
+        // to measure with, and again whenever the caption font size changes.
         internal static void MeasureAxes(Graphics g, Font f) {
-            if(axisLeft > 0) return;
+            if(axisLeft > 0 && f.Size == axisFontSize) return;
+            // The gap scales with the font, which carries the window's DPI scale
+            float gap = AxisGap * f.Size / GuiDpi.DesignFontSize(GuiTheme.FontCaption);
             float temp = g.MeasureString(TAbsMax + "°", f).Width;
             float rate = g.MeasureString((RMax / 1000.0).ToString("0.0") + "k", f).Width;
-            axisLeft  = (int) Math.Ceiling(Math.Max(temp, rate)) + AxisGap;
-            axisRight = (int) Math.Ceiling(rate) + AxisGap;
+            axisLeft  = (int) Math.Ceiling(Math.Max(temp, rate) + gap);
+            axisRight = (int) Math.Ceiling(rate + gap);
+            axisFontSize = f.Size;
         }
 
         // Plot rectangle, leaving room for the three axes and the legend row.
+        // The legend band and the time axis are design pixels, scaled with the window.
         private Rectangle Plot {
-            get { return new Rectangle(AxisLeft, 26,
-                Math.Max(10, Width - AxisLeft - AxisRight), Math.Max(10, Height - 26 - 20)); }
+            get {
+                int top = GuiDpi.Px(this, 26), bottom = GuiDpi.Px(this, 20);
+                return new Rectangle(AxisLeft, top,
+                    Math.Max(10, Width - AxisLeft - AxisRight), Math.Max(10, Height - top - bottom));
+            }
         }
 
         // ---- painting ---------------------------------------------------------
@@ -352,7 +363,7 @@ namespace OmenMon.AppGui {
 
             // Before Plot is read: the gutters it returns are measured from the caption
             // font, and this is the first place with a Graphics to measure against.
-            using(var fMeasure = GuiTheme.Ui(GuiTheme.FontCaption))
+            using(var fMeasure = GuiTheme.Ui(this, GuiTheme.FontCaption))
                 MeasureAxes(g, fMeasure);
 
             Rectangle p = Plot;
@@ -368,7 +379,7 @@ namespace OmenMon.AppGui {
 
             using(var axisPen  = new Pen(GuiTheme.Border))
             using(var gridPen  = new Pen(Color.FromArgb(0x2A, 0x2A, 0x30)))
-            using(var fAx      = GuiTheme.Ui(GuiTheme.FontCaption))
+            using(var fAx      = GuiTheme.Ui(this, GuiTheme.FontCaption))
             using(var brMuted  = new SolidBrush(GuiTheme.Muted)) {
 
                 // ---- left axis: temperature -------------------------------------
@@ -442,7 +453,7 @@ namespace OmenMon.AppGui {
 
             // ---- legend with live values ---------------------------------------
             int i = count - 1;
-            using(var fL = GuiTheme.Ui(GuiTheme.FontCaption)) {
+            using(var fL = GuiTheme.Ui(this, GuiTheme.FontCaption)) {
                 float x = p.Left;
                 x = Legend(g, fL, x, ColCpuT, count > 0 ? "CPU " + cpuT[i] + "°" : "CPU –");
                 x = Legend(g, fL, x, ColGpuT, count > 0 ? "GPU " + gpuT[i] + "°" : "GPU –");

@@ -89,6 +89,7 @@
     </Compile>
     <Compile Include="App\Gui\GuiCalibrationProcessGuard.cs" />
     <Compile Include="App\Gui\GuiChart.cs" />
+    <Compile Include="App\Gui\GuiDpi.cs" />
     <Compile Include="App\Gui\GuiColorPicker.cs" />
     <Compile Include="App\Gui\GuiPipette.cs" />
     <Compile Include="App\Gui\GuiCurveEditor.cs" />

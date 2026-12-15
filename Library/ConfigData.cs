@@ -177,10 +177,6 @@ namespace OmenMon.Library {
             }
         }
 
-        // DPI scaling factors, for responding to system DPI changes while the application is running
-        public const int DpiSizeAdjFactorX = 10; // Divided by 100
-        public const int DpiSizeAdjFactorY = 33; // Divided by 100
-
         // Embedded Controller operation parameters
         public static int EcMonInterval  = 1000; // Embedded Controller monitoring interval
         public static int EcMutexTimeout =  200; // How long before bailing out trying to get a mutex
@@ -347,9 +343,6 @@ namespace OmenMon.Library {
 
         // Whether closing the window closes the whole application
         public static bool GuiCloseWindowExit = false;
-
-        // Whether to resize the main window if DPI changes
-        public static bool GuiDpiChangeResize = false;
 
         // Whether to use a dynamic notification icon by default
         public static bool GuiDynamicIcon = false;

@@ -25,7 +25,7 @@ namespace OmenMon.AppGui {
         private Button BtnProfAdd;            // new profile
         private Button BtnProfDel;            // delete profile (not the 3 standard ones)
         private Button BtnMenu;               // shows the tray menu (right-click no longer does)
-        private Button BtnUpdate;             // update check, reporting state in its own label
+        private Button BtnUpdate;             // fork update check, reporting state in its own label
         private CheckBox ChkAutoStart;        // start OmenMon with Windows
         private Button BtnKbdColorPresetDel;
         private Button BtnKbdColorPresetRen;
@@ -58,10 +58,10 @@ namespace OmenMon.AppGui {
         private Button BtnProfRen;
         private NumericUpDown NumCurveTemp, NumCurveRpm;
 
-        // Shown when the pointer is not over the curve
-        // Longest of the button's states, so its width is fixed once at startup
+        // Longest of the update button's states, so its width is fixed once at startup
         private const string UpdateTextIdle = "Check for updates";
 
+        // Shown when the pointer is not over the curve
         private const string CurveHelpText =
             "Drag a point · right-click removes";
         private Label LblFanUnitRte;
@@ -133,8 +133,8 @@ namespace OmenMon.AppGui {
             this.BtnCurveEdit = new Button();
             this.BtnProfAdd = new Button();
             this.BtnProfDel = new Button();
-            this.BtnMenu = new Button();
             this.BtnUpdate = new Button();
+            this.BtnMenu = new Button();
             this.BtnKbdColorPresetDel = new Button();
             this.BtnKbdColorPresetRen = new Button();
             this.BtnKbdColorPresetSet = new Button();
@@ -810,8 +810,8 @@ namespace OmenMon.AppGui {
 
             // The update button says what it is doing in its own label rather than
             // needing a status line beside it: "Check for updates" -> "Checking..." ->
-            // "Up to date" or "Downloading..." -> "Install vX.Y.Z". Sized once for the
-            // longest of those so the row does not reflow as the state changes.
+            // "Up to date" or "Install vX.Y.Z-8bca". Sized once for the longest of those
+            // so the row does not reflow as the state changes.
             this.BtnUpdate.Text = UpdateTextIdle;
             this.BtnUpdate.FlatStyle = FlatStyle.Flat;
             this.BtnUpdate.BackColor = GuiTheme.PanelHi;
@@ -848,7 +848,8 @@ namespace OmenMon.AppGui {
             // ribbon. A fixed pitch gives the values a column to sit in and makes the
             // three lines scannable without changing a word of what they say.
             try {
-                this.RtfSysInfo.Font = new Font(GuiTheme.FaceMono, GuiTheme.FontCaption, FontStyle.Regular, GraphicsUnit.Point);
+                this.RtfSysInfo.Font = new Font(GuiTheme.FaceMono,
+                    GuiDpi.DesignFontSize(GuiTheme.FontCaption), FontStyle.Regular, GraphicsUnit.Point);
             } catch {
                 if(Config.GuiSysInfoFontSize > 0)
                     this.RtfSysInfo.Font = new Font(

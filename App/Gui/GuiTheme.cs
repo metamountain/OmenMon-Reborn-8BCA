@@ -99,8 +99,18 @@ namespace OmenMon.AppGui {
 
         // The one way to ask for type. Every call site goes through here, so the three
         // sizes above are the only three the window can render.
+        //
+        // The font comes out at its design size (96 dpi), whatever the system DPI was
+        // at startup, so it agrees with the layout's design pixels. A form scales it to
+        // its monitor together with its bounds (GuiDpi.Fit); a control that creates
+        // fonts while painting passes itself, so the font matches its form's scale.
         public static Font Ui(float size, bool bold = false) {
-            return GdiFont.Get(bold ? FaceUiBold : FaceUi, size);
+            return GdiFont.Get(bold ? FaceUiBold : FaceUi, GuiDpi.DesignFontSize(size));
+        }
+
+        public static Font Ui(Control owner, float size, bool bold = false) {
+            return GdiFont.Get(bold ? FaceUiBold : FaceUi,
+                GuiDpi.DesignFontSize(size) * GuiDpi.Factor(owner));
         }
 
         // The one margin. Every left edge in the window is this far from the section
@@ -229,7 +239,9 @@ namespace OmenMon.AppGui {
                 case Label lbl:
                     // Value read-outs stay bright; short caption labels dim to Muted.
                     lbl.BackColor = Color.Transparent;
-                    lbl.ForeColor = (lbl.Font != null && lbl.Font.SizeInPoints >= 12) ? Text : Muted;
+                    // The threshold is a design size, scaled like the fonts themselves
+                    lbl.ForeColor = (lbl.Font != null && lbl.Font.SizeInPoints
+                        >= GuiDpi.DesignFontSize(12) * GuiDpi.Factor(lbl)) ? Text : Muted;
                     break;
 
                 case TrackBar tb:
@@ -265,11 +277,12 @@ namespace OmenMon.AppGui {
             e.Graphics.Clear(g.BackColor);
             // The caption carries the weight, and only the caption — see ApplyTo, where
             // setting this on the GroupBox itself put every child control in SemiBold
-            using(var f = Ui(FontBody, true))
+            int pad = GuiDpi.Px(g, Pad), ruleY = GuiDpi.Px(g, CaptionRuleY);
+            using(var f = Ui(g, FontBody, true))
             using(var br = new SolidBrush(Muted))
-                e.Graphics.DrawString(g.Text, f, br, Pad, 0);
+                e.Graphics.DrawString(g.Text, f, br, pad, 0);
             using(var pen = new Pen(Border))
-                e.Graphics.DrawLine(pen, Pad, CaptionRuleY, g.Width - Pad, CaptionRuleY);
+                e.Graphics.DrawLine(pen, pad, ruleY, g.Width - pad, ruleY);
         }
 
         // Dark drop-down list items.

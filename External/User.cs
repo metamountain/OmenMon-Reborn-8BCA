@@ -140,6 +140,17 @@ namespace OmenMon.External {
         }
 #endregion
 
+#region Windows User Interface API Structures
+        // Rectangle in screen coordinates, as passed by WM_DPICHANGED in lParam
+        [StructLayout(LayoutKind.Sequential)]
+        public struct RECT {
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
+        }
+#endregion
+
 #region Windows User Interface API Imports
         public const string DllName = "user32.dll";
 
@@ -170,6 +181,11 @@ namespace OmenMon.External {
         [DllImport(DllName, CallingConvention = CallingConvention.Winapi)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         public static extern IntPtr GetDlgItem(IntPtr hDlg, int nIDDlgItem);
+
+        // Windows 10 1607 and later; returns 0 for an invalid handle
+        [DllImport(DllName, CallingConvention = CallingConvention.Winapi)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        public static extern uint GetDpiForWindow(IntPtr hWnd);
 
         [DllImport(DllName, CallingConvention = CallingConvention.Winapi)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

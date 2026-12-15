@@ -217,11 +217,8 @@ namespace OmenMon.AppGui {
 #endregion
 
 #region Dynamic Settings
-            // Name only. "OmenMon 1.4.12-8bca" was a version this build does not really
-            // have: the numeric part exists so Update.cs can compare against upstream
-            // tags, and the suffix exists to say it is not that release — neither is a
-            // fact worth showing a user. GuiFormError still reports it, which is the one
-            // place a build has to be identifiable.
+            // Name only. GuiFormError still reports the version, which is the one place
+            // a build has to be identifiable.
             this.LblAppName.Text = Config.DisplayName;
             this.LblAppVersion.Text = Config.Locale.Get(Config.L_GUI_ABOUT + "Caption").Replace("&", "&&");
             this.LnkAppLink.Text = Config.AppHomepageLink.Substring(((string) "https://").Length);

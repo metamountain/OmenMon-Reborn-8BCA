@@ -3,7 +3,9 @@
      //  https://omenmon.github.io/
 // OmenMon-Reborn additions © 2026 seakyy
 //
-// Update check against the upstream GitHub releases.
+// Update check against this fork's own GitHub releases. Upstream releases are never
+// consulted: they lack the board-specific sensor and fan work, and installing one over
+// this build would be a thermal-safety regression on board 8BCA.
 //
 // THE RULE THIS FILE EXISTS TO KEEP: an update replaces OmenMon.exe and nothing
 // else. OmenMon.xml holds the user's fan curves and keyboard colour presets in
@@ -27,12 +29,12 @@ namespace OmenMon.Library {
 
     public static class Update {
 
-        // Upstream release feed
+        // This fork's release feed
         private const string ReleaseApi =
-            "https://api.github.com/repos/seakyy/OmenMon-Reborn/releases/latest";
+            "https://api.github.com/repos/metamountain/OmenMon-Reborn-8BCA/releases/latest";
 
         // GitHub rejects requests without one
-        private const string UserAgent = "OmenMon-Reborn-UpdateCheck";
+        private const string UserAgent = "OmenMon-Reborn-8BCA-UpdateCheck";
 
         // The only file an update is ever allowed to replace
         private const string PayloadName = "OmenMon.exe";
@@ -44,17 +46,13 @@ namespace OmenMon.Library {
             public string Tag;               // e.g. "v1.4.13"
             public Version Latest;           // parsed from Tag, null if unparseable
             public bool IsNewer;             // Latest > Current, and safe to offer
-            public bool ForkBlocked;         // upstream is newer but must not be installed
-            public string ArchiveUrl;        // release asset to fetch
+            public bool ForeignTag;          // newer tag without this build's suffix: not offered
+            public string ArchiveUrl;       // release asset to fetch
             public long ArchiveSize;
         }
 
-        // The running build's version, numeric part only.
-        //
-        // Note what this deliberately throws away, and see IsFork below for why it cannot
-        // be the whole story: "1.4.12-8bca" becomes 1.4.12, which is NOT the version this
-        // build is. The numeric part exists so this class can order itself against
-        // upstream tags at all; the suffix is what says the two are not the same software.
+        // The running build's version, numeric part only: "1.4.13-8bca" becomes 1.4.13.
+        // The suffix is checked separately against the release tag, see Check().
         public static Version Current {
             get {
                 try {
@@ -65,8 +63,7 @@ namespace OmenMon.Library {
             }
         }
 
-        // The part after the dash: "8bca" for this branch, "reborn" for an upstream
-        // build, null if there is no suffix at all.
+        // The part after the dash: "8bca" for this branch, null if there is no suffix.
         public static string ForkSuffix {
             get {
                 try {
@@ -78,28 +75,16 @@ namespace OmenMon.Library {
             }
         }
 
-        // True when this build is a derivative that upstream releases cannot replace.
-        //
-        // 2026-09-23: upstream published 1.5.0-reborn. Current parsed 1.4.12 out of
-        // "1.4.12-8bca", 1.5.0 > 1.4.12, the button offered it, and one click replaced a
-        // build carrying the SMN die temperature, the NVML session rebuild and the
-        // BiosLevelMirror rpm mapping with one that has none of them. On this board that
-        // is not a downgrade of features, it is a return to sensors that were MEASURED to
-        // be wrong — CPUT reading ASCII punctuation while the die sat above 90 °C — so it
-        // is a thermal-safety regression.
-        //
-        // A tooltip already warned about exactly this. It was attached to a button
-        // labelled "Install v1.5.0", which is not a guard, it is a caption. Hence the
-        // check below rather than more words.
-        //
-        // "reborn" is excluded so a plain upstream build still updates itself normally;
-        // only a further derivative is protected.
-        public static bool IsFork {
-            get {
-                string suffix = ForkSuffix;
-                return suffix != null
-                    && !suffix.Equals("reborn", StringComparison.OrdinalIgnoreCase);
-            }
+        // True when a release tag carries the same suffix as the running build, e.g.
+        // "v1.4.14-8bca" for a "1.4.13-8bca" build. A tag without it is not a build of
+        // this fork and is never offered for installation, even from this feed: an
+        // upstream release installed over this build removes the SMN die temperature,
+        // the NVML session rebuild and the BiosLevelMirror fan mapping.
+        public static bool TagMatchesBuild(string tag) {
+            string suffix = ForkSuffix;
+            if(tag == null || suffix == null)
+                return false;
+            return tag.EndsWith("-" + suffix, StringComparison.OrdinalIgnoreCase);
         }
 
         // Where downloads are staged. Deliberately not the install directory: nothing
@@ -150,16 +135,18 @@ namespace OmenMon.Library {
 
                 info.Latest = ParseVersion(info.Tag);
 
-                // Report what upstream has, never offer to install it over a fork. The
-                // check stays useful — you can still see that upstream moved — but
-                // IsNewer is what drives the download and the install button, so a fork
-                // build can no longer reach either. Taking upstream's work means merging
-                // it into this branch and rebuilding, which is a decision, not a click.
-                bool upstreamAhead = info.Latest != null && info.Latest > Current;
-                info.ForkBlocked = upstreamAhead && IsFork;
-                info.IsNewer = upstreamAhead && !IsFork;
+                // IsNewer drives the download and the install button, so it requires
+                // both a higher version and this build's suffix on the tag.
+                bool ahead = info.Latest != null && info.Latest > Current;
+                bool ours = TagMatchesBuild(info.Tag);
+                info.IsNewer = ahead && ours;
+                info.ForeignTag = ahead && !ours;
                 info.Ok = true;
 
+            } catch(WebException e) when(e.Response is HttpWebResponse r
+                && r.StatusCode == HttpStatusCode.NotFound) {
+                // releases/latest answers 404 while the repository has no release yet
+                info.Ok = true;
             } catch(Exception e) {
                 info.Error = e.Message;
                 Config.ErrorLog("Update.Check", e);

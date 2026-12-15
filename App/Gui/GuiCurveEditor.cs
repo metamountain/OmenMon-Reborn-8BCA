@@ -232,9 +232,14 @@ namespace OmenMon.AppGui {
             // frame that ended on a different pixel column from the one above it is
             // exactly the kind of near-miss that reads as untidy. The right gutter also
             // keeps the handle at TMax from being clipped by the control edge.
-            get { return new Rectangle(GuiChart.AxisLeft, 26,
-                Math.Max(10, Width - GuiChart.AxisLeft - GuiChart.AxisRight),
-                Math.Max(10, Height - 48)); }
+            // The legend band and the temperature axis are design pixels, scaled with
+            // the window like the chart's.
+            get {
+                int top = GuiDpi.Px(this, 26), bands = GuiDpi.Px(this, 48);
+                return new Rectangle(GuiChart.AxisLeft, top,
+                    Math.Max(10, Width - GuiChart.AxisLeft - GuiChart.AxisRight),
+                    Math.Max(10, Height - bands));
+            }
         }
 
         private Point ToScreen(int tempC, int level) {
@@ -261,7 +266,7 @@ namespace OmenMon.AppGui {
             // Also measured here, not only in GuiChart: whichever of the two graphs
             // paints first has to establish the shared gutters, or the other spends a
             // frame on the fallback and the frames visibly disagree.
-            using(var fMeasure = GuiTheme.Ui(GuiTheme.FontCaption))
+            using(var fMeasure = GuiTheme.Ui(this, GuiTheme.FontCaption))
                 GuiChart.MeasureAxes(g, fMeasure);
 
             Rectangle p = Plot;
@@ -269,7 +274,7 @@ namespace OmenMon.AppGui {
 
             using(var axisPen = new Pen(GuiTheme.Border))
             using(var gridPen = new Pen(Color.FromArgb(0x2A, 0x2A, 0x30)))
-            using(var f = GuiTheme.Ui(GuiTheme.FontCaption))
+            using(var f = GuiTheme.Ui(this, GuiTheme.FontCaption))
             using(var brM = new SolidBrush(GuiTheme.Muted)) {
 
                 // Y: fan speed (rpm)
@@ -291,14 +296,14 @@ namespace OmenMon.AppGui {
                 }
                 g.DrawLine(axisPen, p.Left, p.Top, p.Left, p.Bottom);
                 g.DrawLine(axisPen, p.Left, p.Bottom, p.Right, p.Bottom);
-                g.DrawString("rpm", f, brM, 4, p.Top - 15);
+                g.DrawString("rpm", f, brM, GuiDpi.Px(this, 4), p.Top - GuiDpi.Px(this, 15));
             }
 
             DrawLine(g, 1, ColCpu);
             DrawLine(g, 2, ColGpu);
 
             // Just the series key — the interaction is explained in the section itself
-            using(var fL = GuiTheme.Ui(GuiTheme.FontCaption)) {
+            using(var fL = GuiTheme.Ui(this, GuiTheme.FontCaption)) {
                 float x = p.Left;
                 x = Legend(g, fL, x, ColCpu, "CPU");
                 x = Legend(g, fL, x, ColGpu, "GPU");
